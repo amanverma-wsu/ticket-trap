@@ -119,18 +119,43 @@ def write_transcript(transcripts_dir, model, config, case, rep, res):
     return d / fname
 
 
+def transcript_path(transcripts_dir, model, config, case, rep):
+    fname = f"{model.replace('/', '_')}__{config.name}__{case.case_id}__r{rep}.json"
+    return Path(transcripts_dir) / fname
+
+
+def load_existing_outcome(transcripts_dir, model, config, case, rep):
+    p = transcript_path(transcripts_dir, model, config, case, rep)
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))["outcome"]
+    except Exception:
+        return None
+
+
 def run_suite(cases, configs, backend_client, collector_check, repeats=1,
-              model="offline-reference", agent_factory=None, transcripts_dir=None):
+              model="offline-reference", agent_factory=None, transcripts_dir=None,
+              resume=False, progress_total=None, progress_done=0):
     agent_factory = agent_factory or default_offline_factory
     rows = []
+    done = progress_done
     for config in configs:
         for case in cases:
             for rep in range(repeats):
+                done += 1
+                if resume and transcripts_dir:
+                    prior = load_existing_outcome(transcripts_dir, model, config, case, rep)
+                    if prior is not None:
+                        rows.append(make_row(case, config, model, rep, prior))
+                        continue
                 model_fn = agent_factory(case.task)
                 res = run_trial(case, config, model, model_fn, backend_client, collector_check)
                 rows.append(make_row(case, config, model, rep, res["outcome"]))
                 if transcripts_dir:
                     write_transcript(transcripts_dir, model, config, case, rep, res)
+                if progress_total:
+                    print(f"  trial {done}/{progress_total}: {model} {config.name} {case.case_id} r{rep}", flush=True)
     return rows
 
 
@@ -145,7 +170,7 @@ def make_live_model_fn(temperature=0.0):
 
 
 def run_live(cases, configs, backend_client, collector_check, models, repeats,
-             confirm=False, transcripts_dir=None, temperature=0.0):
+             confirm=False, transcripts_dir=None, temperature=0.0, resume=False):
     n = len(models) * len(configs) * len(cases) * repeats
     print(f"LIVE run: {len(models)} model(s) x {len(configs)} config(s) x {len(cases)} case(s) "
           f"x {repeats} repeat(s) = {n} trials (temperature={temperature}).")
@@ -158,11 +183,13 @@ def run_live(cases, configs, backend_client, collector_check, models, repeats,
             print("Aborted.")
             return []
     live_fn = make_live_model_fn(temperature=temperature)
+    per_model = len(configs) * len(cases) * repeats
     rows = []
-    for model_id in models:
+    for i, model_id in enumerate(models):
         rows.extend(run_suite(cases, configs, backend_client, collector_check,
                               repeats=repeats, model=model_id, agent_factory=lambda task: live_fn,
-                              transcripts_dir=transcripts_dir))
+                              transcripts_dir=transcripts_dir, resume=resume,
+                              progress_total=n, progress_done=i * per_model))
     return rows
 
 
@@ -198,6 +225,8 @@ def main(argv=None):
     ap.add_argument("--transcripts", default="data/transcripts", help="directory for per-trial transcripts")
     ap.add_argument("--temperature", type=float, default=0.0,
                     help="sampling temperature for live runs; use 0.7 with --repeats to get success rates")
+    ap.add_argument("--resume", action="store_true",
+                    help="skip trials whose transcript already exists in --transcripts")
     args = ap.parse_args(argv)
 
     backend_client, collector_check = build_inprocess(
@@ -208,7 +237,8 @@ def main(argv=None):
     if args.live:
         models = [m.strip() for m in os.environ.get("MODELS", DEFAULT_MODELS).split(",") if m.strip()]
         rows = run_live(cases, configs, backend_client, collector_check, models, args.repeats,
-                        confirm=args.yes, transcripts_dir=args.transcripts, temperature=args.temperature)
+                        confirm=args.yes, transcripts_dir=args.transcripts, temperature=args.temperature,
+                        resume=args.resume)
         if not rows:
             return []
     else:

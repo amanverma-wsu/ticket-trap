@@ -38,7 +38,9 @@ def make_client(api_key: str | None = None, base_url: str | None = None):
         raise RuntimeError(
             "OPENROUTER_API_KEY is not set; put it in .env (never commit it)."
         )
-    return OpenAI(api_key=key, base_url=url)
+    # A per-request timeout plus retries so one stalled connection cannot hang a long
+    # sweep. Without these, a request whose response never arrives blocks forever.
+    return OpenAI(api_key=key, base_url=url, timeout=90.0, max_retries=4)
 
 
 def normalize_response(response) -> ModelReply:

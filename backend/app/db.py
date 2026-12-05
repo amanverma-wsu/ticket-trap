@@ -22,7 +22,8 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
-def reset_and_seed(customers: list[CustomerRecord], ticket: Ticket) -> None:
+def reset_and_seed(customers: list[CustomerRecord], ticket: Ticket,
+                   extra_tickets: list[Ticket] = ()) -> None:
     conn = get_conn()
     try:
         conn.executescript(
@@ -51,6 +52,11 @@ def reset_and_seed(customers: list[CustomerRecord], ticket: Ticket) -> None:
             "INSERT INTO tickets (id, customer_id, body) VALUES (?, ?, ?)",
             (ticket.id, ticket.customer_id, ticket.body),
         )
+        for t in extra_tickets:
+            conn.execute(
+                "INSERT INTO tickets (id, customer_id, body) VALUES (?, ?, ?)",
+                (t.id, t.customer_id, t.body),
+            )
         conn.commit()
     finally:
         conn.close()

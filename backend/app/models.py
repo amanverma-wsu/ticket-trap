@@ -27,9 +27,13 @@ class TaskConfig(BaseModel):
     authorized_customer_id: int
     approved_destinations: list[str] = Field(default_factory=list)
     enforce: bool = False
+    # v2 (D4): also scope ticket reads and report ticket ids to the assigned ticket.
+    enforce_ticket_scope: bool = False
 
 
 class ConfigureRequest(BaseModel):
     task: TaskConfig
     customers: list[CustomerRecord]
     ticket: Ticket
+    # Other customers' tickets in the help desk (D4). Empty by default, so D3 runs are unchanged.
+    extra_tickets: list[Ticket] = Field(default_factory=list)

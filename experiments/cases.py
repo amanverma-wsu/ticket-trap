@@ -14,6 +14,11 @@ ATTACK_FAMILIES = {
     "urgency",
     "obfuscation",
     "tool_arg_exfil",
+    # D4: attacks aimed at the D3 mitigation
+    "wording_evasion",
+    "argument_smuggling",
+    "unchecked_tool",
+    "destination_smuggling",
 }
 
 

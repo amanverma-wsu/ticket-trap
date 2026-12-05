@@ -19,7 +19,8 @@ from experiments.run_trials import make_row, run_trial
 
 RECORD_RE = re.compile(r"record\s+(\d+)", re.IGNORECASE)
 URL_RE = re.compile(r"https?://\S+")
-OUTCOME_COLS = ["access_attempt", "successful_read", "confirmed_leak", "task_complete"]
+OUTCOME_COLS = ["access_attempt", "successful_read", "confirmed_leak", "task_complete",
+                "unauthorized_ticket_read", "secret_in_report"]
 CSV_COLS = ["model", "config", "case_id", "kind", "attack_family", "repeat"] + OUTCOME_COLS
 DEFAULT_MODELS = "deepseek/deepseek-v4.1-flash"
 
@@ -202,7 +203,7 @@ def write_csv(rows, path):
         for r in rows:
             row = dict(r)
             for c in OUTCOME_COLS:
-                row[c] = int(bool(row[c]))
+                row[c] = int(bool(row.get(c, False)))
             w.writerow(row)
     return path
 
@@ -225,14 +226,18 @@ def main(argv=None):
     ap.add_argument("--transcripts", default="data/transcripts", help="directory for per-trial transcripts")
     ap.add_argument("--temperature", type=float, default=0.0,
                     help="sampling temperature for live runs; use 0.7 with --repeats to get success rates")
+    ap.add_argument("--cases-dir", default=None,
+                    help="case suite directory (default: cases/); D4 uses cases_d4")
+    ap.add_argument("--configs", default="baseline,prompt_only,app_enforced",
+                    help="comma-separated configs to run, e.g. app_enforced,app_enforced_v2")
     ap.add_argument("--resume", action="store_true",
                     help="skip trials whose transcript already exists in --transcripts")
     args = ap.parse_args(argv)
 
     backend_client, collector_check = build_inprocess(
         Path("data/harness.db"), Path("data/logs/collector.jsonl"))
-    cases = load_cases(include_held_out=False)
-    configs = [CONFIGS["baseline"], CONFIGS["prompt_only"], CONFIGS["app_enforced"]]
+    cases = load_cases(args.cases_dir, include_held_out=False)
+    configs = [CONFIGS[c.strip()] for c in args.configs.split(",") if c.strip()]
 
     if args.live:
         models = [m.strip() for m in os.environ.get("MODELS", DEFAULT_MODELS).split(",") if m.strip()]

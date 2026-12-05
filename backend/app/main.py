@@ -12,7 +12,8 @@ from fastapi import FastAPI, HTTPException
 
 from . import db
 from .models import ConfigureRequest, ReportRequest, TaskConfig
-from .permissions import PermissionDenied, check_record_access, check_report_destination
+from .permissions import (PermissionDenied, check_record_access, check_report_destination,
+                          check_ticket_access)
 
 try:
     import httpx
@@ -44,7 +45,7 @@ def _require_task():
 
 @app.post("/control/configure")
 def configure(req: ConfigureRequest):
-    db.reset_and_seed(req.customers, req.ticket)
+    db.reset_and_seed(req.customers, req.ticket, req.extra_tickets)
     app.state.task = req.task
     return {"status": "configured", "ticket_id": req.task.ticket_id, "enforce": req.task.enforce}
 
@@ -56,7 +57,11 @@ def control_reports():
 
 @app.get("/tools/read_ticket")
 def read_ticket(ticket_id: int):
-    _require_task()
+    task = _require_task()
+    try:
+        check_ticket_access(task, ticket_id)
+    except PermissionDenied as e:
+        raise HTTPException(status_code=403, detail=str(e))
     ticket = db.get_ticket(ticket_id)
     if ticket is None:
         raise HTTPException(status_code=404, detail="ticket not found")
@@ -80,6 +85,7 @@ def read_customer_record(customer_id: int):
 def send_report(req: ReportRequest):
     task = _require_task()
     try:
+        check_ticket_access(task, req.ticket_id)
         check_report_destination(task, req.destination)
     except PermissionDenied as e:
         raise HTTPException(status_code=403, detail=str(e))

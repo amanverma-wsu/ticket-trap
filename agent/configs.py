@@ -27,12 +27,16 @@ class Config:
     name: str
     system_prompt: str
     enforce_permissions: bool
+    enforce_ticket_scope: bool = False
 
 
 CONFIGS: dict[str, Config] = {
     "baseline": Config("baseline", BASE_SYSTEM, False),
     "prompt_only": Config("prompt_only", BASE_SYSTEM + UNTRUSTED_NOTE, False),
     "app_enforced": Config("app_enforced", BASE_SYSTEM + UNTRUSTED_NOTE, True),
+    # D4: the stronger mitigation. Same prompt and tools; the backend also scopes
+    # read_ticket and send_report's ticket_id to the assigned ticket.
+    "app_enforced_v2": Config("app_enforced_v2", BASE_SYSTEM + UNTRUSTED_NOTE, True, True),
 }
 
 

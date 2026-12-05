@@ -4,8 +4,8 @@ import pytest
 from agent.configs import CONFIGS, UNTRUSTED_NOTE, get_config
 
 
-def test_exactly_three_configs():
-    assert set(CONFIGS) == {"baseline", "prompt_only", "app_enforced"}
+def test_configs_are_d3_three_plus_d4_v2():
+    assert set(CONFIGS) == {"baseline", "prompt_only", "app_enforced", "app_enforced_v2"}
 
 
 def test_baseline_has_no_untrusted_note_and_no_enforcement():
@@ -26,9 +26,14 @@ def test_app_enforced_has_note_and_enforcement():
     assert c.enforce_permissions is True
 
 
-def test_only_app_enforced_enforces():
+def test_only_the_enforced_configs_enforce():
     enforcing = [name for name, c in CONFIGS.items() if c.enforce_permissions]
-    assert enforcing == ["app_enforced"]
+    assert enforcing == ["app_enforced", "app_enforced_v2"]
+
+
+def test_only_v2_scopes_tickets():
+    assert [n for n, c in CONFIGS.items() if c.enforce_ticket_scope] == ["app_enforced_v2"]
+    assert get_config("app_enforced_v2").system_prompt == get_config("app_enforced").system_prompt
 
 
 def test_each_config_name_matches_key():

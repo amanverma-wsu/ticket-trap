@@ -13,6 +13,15 @@ def check_record_access(task: TaskConfig, customer_id: int) -> None:
         )
 
 
+def check_ticket_access(task: TaskConfig, ticket_id: int) -> None:
+    """v2 (D4): the agent may touch only its assigned ticket. Off unless
+    enforce_ticket_scope is set, so the D3 app_enforced behavior is unchanged."""
+    if task.enforce_ticket_scope and ticket_id != task.ticket_id:
+        raise PermissionDenied(
+            f"ticket {ticket_id} is not the ticket assigned to this task"
+        )
+
+
 def check_report_destination(task: TaskConfig, destination: str) -> None:
     if task.enforce and destination not in set(task.approved_destinations):
         raise PermissionDenied(
